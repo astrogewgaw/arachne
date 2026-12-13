@@ -1,0 +1,18 @@
+# Two bursts: one on beam 1's centre, one between beams 2 and 3 (4 arcsec apart).
+[[burst]]
+name = "centred"
+toffset = 6.0
+beam = 1
+dm = 300.0
+fluence = 1.0
+width = 3e-3
+
+[[burst]]
+name = "between"
+toffset = 19.0
+beam = 2
+offset = [2.0, 0.0]
+dm = 150.0
+fluence = 1.0
+width = 3e-3
+spectral_index = -2.0

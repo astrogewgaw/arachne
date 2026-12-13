@@ -1,0 +1,14 @@
+# End-to-end test: run arachne on arachne-sim's ring buffer (see run.sh).
+[shm]
+telhdr = 3050
+telbuf = 3034
+frbhdr = 3031
+frbbuf = 3032
+
+[run]
+threads = 4
+seed = 42
+
+[inject]
+bursts = "bursts.toml"
+truth = "injections.csv"
