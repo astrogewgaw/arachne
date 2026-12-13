@@ -1,0 +1,543 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{mathtools}
+\usepackage{graphicx}
+\usepackage[numbers]{natbib}
+\usepackage{hyperref}
+
+\title{Bit-shift probabilities for signal injection in \texttt{arachne}}
+\author{Ujjwal Panda}
+\date{}
+
+\begin{document}
+\maketitle
+
+\texttt{arachne} injects simulated bursts directly into a quantised data
+stream. Following, and extending, the method of \citet{luo2022}, it assumes
+Gaussian radiometer noise and, using the known system temperature and gain of
+the observation, computes the probability that an injected signal moves each
+quantised sample from its current level to a higher one. A new level is then
+drawn for each sample from this probability distribution. This document derives
+these probabilities for the general case of $\mathcal{M}$-bit data, and for the
+specific cases of 8-bit, 1-bit, and 2-bit data.
+
+\section{Noise model}
+
+Let us assume that the background noise is represented by a Gaussian
+distribution. Then, the probability density function (pdf) of the noise
+$\mathcal{N}$ is:
+
+\begin{equation*}
+p(\mathcal{N}) = \frac{1}{\sigma \sqrt{2 \pi}} e^{-\frac{(\mathcal{N} - \mu)^2}{2 \sigma^2}},
+\end{equation*}
+
+where $\mu$ is the mean of the noise, and its standard deviation, $\sigma$, is
+given by the radiometer equation for a single antenna:
+
+\begin{equation*}
+\sigma = \frac{T_{\mathrm{sys}}}{G\sqrt{N_{\mathrm{pol}} \, \delta t \, \Delta \nu}},
+\end{equation*}
+
+where $T_{\mathrm{sys}}$ is the system temperature, $G$ is the gain,
+$N_{\mathrm{pol}}$ is the number of polarisations, $\delta t$ is the sampling
+time, and $\Delta\nu$ is the bandwidth. The cumulative distribution function of
+the noise is then:
+
+\begin{equation*}
+\phi(\mathcal{N}) =
+    \frac{1}{2}
+    \left[
+        1 + \text{erf}
+        \left(
+            \frac{\mathcal{N} - \mu}{\sigma \sqrt{2}}
+        \right)
+    \right],
+\end{equation*}
+
+so that $\phi(\mu) = 0.5$.
+
+
+\section{Bit-shift probabilities}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.65\textwidth]{assets/bitshifts.pdf}
+    \caption{A diagram illustrating how a sample is shifted based on the amount of signal injected. Assuming the sample occupies the $n$th level, the probability of it switching to the $(n + m)$th level is calculated. This probability depends on the amount of overlap between the two levels (marked in red), which, in turn, depends on the amount of signal injected. This gives a probability distribution over the possible output levels. From this distribution, a new level is drawn randomly, and the sample is shifted to it. The same logic is repeated for each sample in the quantised data stream.}
+    \label{fig:bitshifts}
+\end{figure}
+
+Say we have $\mathcal{M}$-bit data, and we wish to inject a signal
+$\mathcal{S} \geq 0$. Since the injected signal is never negative, a sample can
+only remain in its level, or move to a higher one. The data are quantised into
+$2^{\mathcal{M}}$ levels, numbered from 0 to $2^{\mathcal{M}} - 1$, which are
+separated by thresholds at $\mu + jl\sigma$, for
+$j = -(\frac{2^{\mathcal{M}}}{2} - 1), \ldots, +(\frac{2^{\mathcal{M}}}{2} - 1)$,
+where $l$ is the level setting number for digitisation. The lowest level, 0,
+extends from $-\infty$ to $\mu - (\frac{2^{\mathcal{M}}}{2} - 1)l\sigma$, and
+the highest level, $2^{\mathcal{M}} - 1$, extends from
+$\mu + (\frac{2^{\mathcal{M}}}{2} - 1)l\sigma$ to $+\infty$. Every other level
+$n$ lies between $\mu + (i-1)l\sigma$ and $\mu + il\sigma$, where $n$ and $i$
+are related as $n - i = \frac{2^{\mathcal{M}}}{2} - 1$; as $n$ runs from 0 to
+$2^{\mathcal{M}} - 1$, $i$ therefore runs from $1 - \frac{2^{\mathcal{M}}}{2}$
+to $\frac{2^{\mathcal{M}}}{2}$.
+
+A sample recorded in level $n$ is one whose noise value, $\mathcal{N}$, lay
+within level $n$. After injection, it will be recorded in level $n + m$ if
+$\mathcal{N} + \mathcal{S}$ lies within level $n + m$; that is, if
+$\mathcal{N}$ lies within level $n + m$ shifted down by $\mathcal{S}$. As shown
+in Fig.~\ref{fig:bitshifts}, the probability of this bit shift is
+therefore:
+
+\begin{equation*}
+P_{n \rightarrow n+m}
+    = \frac{\text{Area under pdf within the intersection of level $n$ and level $n+m$ shifted by $-\mathcal{S}$}}{\text{Area under pdf within level $n$}}.
+\end{equation*}
+
+For levels away from the boundaries, that is, for
+$1 \leq n \leq n + m \leq 2^{\mathcal{M}} - 2$, this gives:
+
+\begin{equation} \label{eq:Pn->n+m}
+    P_{n \rightarrow n+m} =
+    \frac{
+        \splitfrac{\Big[\phi(\text{min}(\mu + (i+m)l\sigma - \mathcal{S}, \mu + il\sigma))}
+        {-  \phi(\text{max}(\mu + (i+m-1)l\sigma - \mathcal{S}, \mu + (i-1)l\sigma))\Big]_{+}}
+    }
+    {
+        \phi( \mu + il\sigma)
+        - \phi( \mu + (i-1)l\sigma)
+    },
+\end{equation}
+
+where $[x]_{+} \equiv \max(0, x)$. The clipping at zero is necessary: when
+level $n + m$, shifted down by $\mathcal{S}$, does not overlap level $n$, the
+first argument of $\phi$ in the numerator is smaller than the second, and the
+difference would otherwise be negative. The probability of such a transition is
+zero, and \texttt{arachne} clips these probabilities at zero accordingly.
+
+Since the lowest and highest levels extend to $-\infty$ and $+\infty$,
+respectively, Eq.~\eqref{eq:Pn->n+m} must be modified at these boundaries.
+For a sample in the lowest level that remains there:
+
+\begin{equation} \label{eq:P0->0}
+    P_{0 \rightarrow 0}
+        = \frac{\phi(\mu + (1-\frac{2^{\mathcal{M}}}{2})l\sigma - \mathcal{S})}{\phi( \mu +(1-\frac{2^{\mathcal{M}}}{2})l\sigma)}.
+\end{equation}
+
+For a sample in the lowest level that moves to a level $m$, with
+$1 \leq m \leq 2^{\mathcal{M}} - 2$:
+
+\begin{equation} \label{eq:P0->m}
+    P_{0 \rightarrow m} =
+        \frac{
+            \splitfrac{\Big[\phi(\text{min}(\mu + (m+1-\frac{2^{\mathcal{M}}}{2})l\sigma - \mathcal{S}, \mu +(1-\frac{2^{\mathcal{M}}}{2})l\sigma))}
+            {-  \phi(\mu + (m-\frac{2^{\mathcal{M}}}{2})l\sigma - \mathcal{S})\Big]_{+}}
+        }
+        {
+            \phi( \mu +(1-\frac{2^{\mathcal{M}}}{2})l\sigma)
+        }.
+\end{equation}
+
+For a sample in a level $n$, with $1 \leq n \leq 2^{\mathcal{M}} - 2$, that
+moves to the highest level:
+
+\begin{equation} \label{eq:Pn->max}
+    P_{n \rightarrow 2^{\mathcal{M}} - 1} =
+        \frac{
+            \splitfrac{\Big[\phi(\mu + (n+1-\frac{2^{\mathcal{M}}}{2})l\sigma)}
+            {-  \phi(\text{max}(\mu + (\frac{2^{\mathcal{M}}}{2} - 1)l\sigma - \mathcal{S}, \mu + (n-\frac{2^{\mathcal{M}}}{2})l\sigma))\Big]_{+}}
+        }
+        {
+            \phi( \mu + (n+1-\frac{2^{\mathcal{M}}}{2})l\sigma)
+            - \phi( \mu + (n-\frac{2^{\mathcal{M}}}{2})l\sigma)
+        }.
+\end{equation}
+
+For a sample that moves from the lowest level to the highest:
+
+\begin{equation} \label{eq:P0->max}
+    P_{0 \rightarrow 2^{\mathcal{M}} - 1} =
+        \frac{
+            \Big[\phi( \mu +(1 -\frac{2^{\mathcal{M}}}{2})l\sigma)
+            -  \phi(\mu + (\frac{2^{\mathcal{M}}}{2} - 1)l\sigma - \mathcal{S})\Big]_{+}
+        }
+        {
+            \phi( \mu +(1-\frac{2^{\mathcal{M}}}{2})l\sigma)
+        }.
+\end{equation}
+
+And finally, since a sample in the highest level cannot move any higher:
+
+\begin{equation} \label{eq:Pmax->max}
+    P_{2^{\mathcal{M}} - 1 \rightarrow 2^{\mathcal{M}} - 1}
+        = 1.
+\end{equation}
+
+Equations~\eqref{eq:Pn->n+m} to \eqref{eq:Pmax->max} are general formulae
+for the probability that a sample moves from one level to another when a signal
+$\mathcal{S}$ is injected into the quantised data stream. For every level $n$,
+the probabilities $P_{n \rightarrow n+m}$, summed over all $m \geq 0$, add up
+to unity.
+
+\section{8-bit data}
+
+Now, for the 8-bit case, we have $n - i = \frac{2^8}{2} - 1 = 127$. Thus, for
+$1 \leq n \leq n + m \leq 254$,
+
+\begin{equation*}
+    P_{n \rightarrow n+m} =
+        \frac{
+            \splitfrac{\Big[\phi(\text{min}(\mu + (n+m-127)l\sigma - \mathcal{S}, \mu + (n-127)l\sigma))}
+            {{}-  \phi(\text{max}(\mu + (n+m-128)l\sigma - \mathcal{S}, \mu + (n-128)l\sigma))\Big]_{+}}
+        }
+        {
+            \phi( \mu + (n-127)l\sigma)
+            - \phi( \mu + (n-128)l\sigma)
+        },
+\end{equation*}
+
+where the level setting number $l$ for 8-bit data is 0.030765, as adopted from
+\citet{kouwenhoven2001}. At the boundaries, the
+probabilities that a sample remains in level $0$ or in level $255$ are
+
+\begin{equation}
+    P_{0 \rightarrow 0}
+        = \frac{\phi(\mu -127l\sigma - \mathcal{S})}{\phi( \mu -127l\sigma)}
+        \quad \text{and} \quad
+    P_{255 \rightarrow 255} = 1,
+\end{equation}
+
+respectively. For a sample that moves from level $0$ to a level $m$, with
+$1 \leq m \leq 254$,
+
+\begin{equation*}
+    P_{0 \rightarrow m} =
+        \frac{
+            \Big[\phi(\text{min}(\mu + (m-127)l\sigma - \mathcal{S}, \mu -127l\sigma))
+            -  \phi(\mu + (m-128)l\sigma - \mathcal{S})\Big]_{+}
+        }
+        {
+            \phi( \mu -127l\sigma)
+        }.
+\end{equation*}
+
+Similarly, for a sample that moves from a level $n$, with
+$1 \leq n \leq 254$, to the highest level, $255$, the probability is
+
+\begin{equation*}
+    P_{n \rightarrow 255} =
+        \frac{
+            \Big[\phi(\mu + (n-127)l\sigma)
+            -  \phi(\text{max}(\mu + 127l\sigma - \mathcal{S}, \mu + (n-128)l\sigma))\Big]_{+}
+        }
+        {
+            \phi( \mu + (n-127)l\sigma)
+            - \phi( \mu + (n-128)l\sigma)
+        }.
+\end{equation*}
+
+Lastly, the probability that a sample moves from the lowest level, $0$, to the
+highest level, $255$, is
+
+\begin{equation*}
+    P_{0 \rightarrow 255} =
+        \frac{
+            \Big[\phi( \mu -127l\sigma)
+            -  \phi(\mu + 127l\sigma - \mathcal{S})\Big]_{+}
+        }
+        {
+            \phi( \mu -127l\sigma)
+        }.
+\end{equation*}
+
+\section{1-bit data}
+
+For 1-bit data, $\mathcal{M} = 1$, and there are only 2 levels, 0 and 1,
+separated by a single threshold at $\mu$; $n$ and $i$ are therefore equal. The
+only possible transition between these two levels is from 0 to 1, and its
+probability follows from Eq.~\eqref{eq:P0->max}:
+
+\begin{equation} \label{eq:P0to1}
+    P_{0 \rightarrow 1} =
+        \frac{
+            \phi( \mu +(1-\frac{2^{1}}{2})l\sigma)
+            -  \phi(\mu + (\frac{2^{1}}{2} - 1)l\sigma - \mathcal{S})
+        }
+        {
+            \phi( \mu +(1-\frac{2^{1}}{2})l\sigma)
+        }
+        = 1 - \frac{\phi(\mu - \mathcal{S})}{\phi(\mu)}
+        = 1 - \frac{\phi(\mu - \mathcal{S})}{0.5},
+\end{equation}
+
+where no clipping is needed, since $\phi(\mu - \mathcal{S}) \leq 0.5$ for
+$\mathcal{S} \geq 0$. The remaining probabilities are
+
+\begin{equation} \label{eq:P0to1_2}
+    P_{0 \rightarrow 0} = 1 - P_{0 \rightarrow 1}
+        = \frac{\phi(\mu - \mathcal{S})}{0.5},
+\end{equation}
+
+\begin{equation} \label{eq:P0to1_3}
+    P_{1 \rightarrow 0} = 0, \quad P_{1 \rightarrow 1} = 1.
+\end{equation}
+
+\section{2-bit data}
+
+For 2-bit data, $\mathcal{M} = 2$, and there are 4 levels: level 0 extends from
+$-\infty$ to $\mu - l\sigma$, level 1 from $\mu - l\sigma$ to $\mu$, level 2
+from $\mu$ to $\mu + l\sigma$, and level 3 from $\mu + l\sigma$ to $+\infty$.
+In this case, $n$ and $i$ are related as $n - i = \frac{2^2}{2} - 1 = 1$.
+Using Eq.~\eqref{eq:Pn->n+m}, with $n = 1$ (so that $i = 0$) and $m = 0$,
+
+\begin{align} \label{eq:P11}
+        P_{1 \rightarrow 1}
+        &=
+        \frac{
+            \splitfrac{\Big[\phi(\text{min}(\mu + il\sigma - \mathcal{S}, \mu + il\sigma))}
+            {-  \phi(\text{max}(\mu + (i-1)l\sigma - \mathcal{S}, \mu + (i-1)l\sigma))\Big]_{+}}
+        }
+        {
+            \phi( \mu + il\sigma)
+            - \phi( \mu + (i-1)l\sigma)
+        }\\
+        &=
+        \frac{
+            \Big[\phi(\mu  - \mathcal{S})
+            -  \phi( \mu -l\sigma)\Big]_{+}
+        }
+        {
+            \phi( \mu )
+            - \phi( \mu -l\sigma)
+        }\\
+        &=
+        \frac{
+            \Big[\phi(\mu  - \mathcal{S})
+            -  \phi( \mu -l\sigma)\Big]_{+}
+        }
+        {
+            0.5
+            - \phi( \mu -l\sigma)
+        }.
+\end{align}
+
+With $n = 1$ and $m = 1$,
+
+\begin{align} \label{eq:P12}
+        P_{1 \rightarrow 2}
+        &=
+        \frac{
+            \splitfrac{\Big[\phi(\text{min}(\mu + (i+1)l\sigma - \mathcal{S}, \mu + il\sigma))}
+            {-  \phi(\text{max}(\mu + il\sigma - \mathcal{S}, \mu + (i-1)l\sigma))\Big]_{+}}
+        }
+        {
+            \phi( \mu + il\sigma)
+            - \phi( \mu + (i-1)l\sigma)
+        }\\
+        &=
+        \frac{
+            \Big[\phi(\text{min}(\mu + l\sigma - \mathcal{S}, \mu))
+            -  \phi(\text{max}(\mu - \mathcal{S}, \mu -l\sigma))\Big]_{+}
+        }
+        {
+            \phi( \mu )
+            - \phi( \mu -l\sigma)
+        }\\
+        &=
+        \frac{
+            \Big[\phi(\text{min}(\mu + l\sigma - \mathcal{S}, \mu))
+            -  \phi(\text{max}(\mu - \mathcal{S}, \mu -l\sigma))\Big]_{+}
+        }
+        {
+            0.5
+            - \phi( \mu -l\sigma)
+        }.
+\end{align}
+
+And, with $n = 2$ (so that $i = 1$) and $m = 0$,
+
+\begin{align} \label{eq:P22}
+        P_{2 \rightarrow 2}
+        &=
+        \frac{
+            \splitfrac{\Big[\phi(\text{min}(\mu + il\sigma - \mathcal{S}, \mu + il\sigma))}
+            {-  \phi(\text{max}(\mu + (i-1)l\sigma - \mathcal{S}, \mu + (i-1)l\sigma))\Big]_{+}}
+        }
+        {
+            \phi( \mu + il\sigma)
+            - \phi( \mu + (i-1)l\sigma)
+        }\\
+        &=
+        \frac{
+            \Big[\phi(\mu + l\sigma - \mathcal{S})
+            -  \phi(\mu)\Big]_{+}
+        }
+        {
+           \phi( \mu +l\sigma)
+           - \phi(\mu )
+        }\\
+        &=
+        \frac{
+            \Big[\phi(\mu + l\sigma - \mathcal{S})
+            -  0.5\Big]_{+}
+        }
+        {
+           \phi( \mu +l\sigma)
+           - 0.5
+        }.
+\end{align}
+
+Using Eq.~\eqref{eq:P0->0},
+
+\begin{align} \label{eq:P00}
+        P_{0 \rightarrow 0}
+        = \frac{\phi(\mu + (1-\frac{2^{\mathcal{M}}}{2})l\sigma - \mathcal{S})}{\phi( \mu +(1-\frac{2^{\mathcal{M}}}{2})l\sigma)}
+        = \frac{\phi(\mu -l\sigma - \mathcal{S})}{\phi( \mu -l\sigma)}.
+\end{align}
+
+From Eq.~\eqref{eq:P0->m},
+
+\begin{equation*}
+    P_{0 \rightarrow m} =
+        \frac{
+            \Big[\phi(\text{min}(\mu + (m-1)l\sigma - \mathcal{S}, \mu - l\sigma))
+            -  \phi(\mu + (m-2)l\sigma - \mathcal{S})\Big]_{+}
+        }
+        {
+            \phi( \mu - l\sigma)
+        },
+\end{equation*}
+
+so that
+
+\begin{equation} \label{eq:P01}
+    P_{0 \rightarrow 1} =
+        \frac{
+            \Big[\phi(\text{min}(\mu - \mathcal{S}, \mu -l\sigma))
+            -  \phi(\mu - l\sigma - \mathcal{S})\Big]_{+}
+        }
+        {
+            \phi( \mu -l\sigma)
+        },
+\end{equation}
+
+\begin{equation} \label{eq:P02}
+    P_{0 \rightarrow 2} =
+        \frac{
+            \Big[\phi(\text{min}(\mu +l\sigma - \mathcal{S}, \mu -l\sigma))
+            -  \phi(\mu - \mathcal{S})\Big]_{+}
+        }
+        {
+            \phi( \mu -l\sigma)
+        }.
+\end{equation}
+
+From Eq.~\eqref{eq:Pn->max},
+
+\begin{equation*}
+    P_{n \rightarrow 3} =
+        \frac{
+            \Big[\phi(\mu + (n-1)l\sigma)
+            -  \phi(\text{max}(\mu +l\sigma - \mathcal{S}, \mu + (n-2)l\sigma))\Big]_{+}
+        }
+        {
+            \phi( \mu + (n-1)l\sigma)
+            - \phi( \mu + (n-2)l\sigma)
+        },
+\end{equation*}
+
+so that
+
+\begin{equation} \label{eq:P13}
+    P_{1 \rightarrow 3} =
+        \frac{
+            \Big[\phi(\mu)
+            -  \phi(\text{max}(\mu +l\sigma - \mathcal{S}, \mu -l\sigma))\Big]_{+}
+        }
+        {
+            \phi( \mu)
+            - \phi( \mu -l\sigma)
+        }=
+        \frac{
+            \Big[0.5
+            -  \phi(\text{max}(\mu +l\sigma - \mathcal{S}, \mu -l\sigma))\Big]_{+}
+        }
+        {
+            0.5
+            - \phi( \mu -l\sigma)
+        },
+\end{equation}
+
+\begin{equation} \label{eq:P23}
+    P_{2 \rightarrow 3} =
+        \frac{
+            \Big[\phi(\mu + l\sigma)
+            -  \phi(\text{max}(\mu +l\sigma - \mathcal{S}, \mu))\Big]_{+}
+        }
+        {
+            \phi( \mu + l\sigma)
+            - \phi(\mu)
+        }=
+        \frac{
+            \Big[\phi(\mu + l\sigma)
+            -  \phi(\text{max}(\mu +l\sigma - \mathcal{S}, \mu))\Big]_{+}
+        }
+        {
+            \phi( \mu + l\sigma)
+            - 0.5
+        }.
+\end{equation}
+
+From Eq.~\eqref{eq:P0->max},
+
+\begin{equation} \label{eq:P03}
+    P_{0 \rightarrow 3} =
+        \frac{
+            \Big[\phi( \mu -l\sigma)
+            -  \phi(\mu + l\sigma - \mathcal{S})\Big]_{+}
+        }
+        {
+            \phi( \mu -l\sigma)
+        },
+\end{equation}
+
+and lastly, from Eq.~\eqref{eq:Pmax->max},
+
+\begin{equation} \label{eq:P33}
+    P_{3 \rightarrow 3} = 1.
+\end{equation}
+
+\section{Comparison with \citet{luo2022}}
+
+Equations~\eqref{eq:P0to1} to \eqref{eq:P33} agree with the probability
+formulae for injection into 1-bit and 2-bit data given in Appendix B of
+\citet{luo2022}, with two exceptions, which are
+incorrect there. First, in their formula for $P_{2 \rightarrow 3}$, the first
+argument of the $\text{max}$ function in the numerator is
+$\mu - l\sigma - \mathcal{S}$, rather than $\mu + l\sigma - \mathcal{S}$. Since
+level 2 extends from $\mu$ to $\mu + l\sigma$, a sample moves from level 2 to
+level 3 only if its noise value lies above $\mu + l\sigma - \mathcal{S}$, as in
+Eq.~\eqref{eq:P23}. Second, their formula for $P_{3 \rightarrow 3}$ is
+$1 / [1 - \phi(\mu + l\sigma)]$, which is greater than 1, and therefore cannot
+be a probability; since a sample in the highest level cannot move any higher,
+$P_{3 \rightarrow 3} = 1$, as in Eq.~\eqref{eq:P33}. The formulae in
+\citet{luo2022} also do not clip the probabilities
+at zero.
+
+\section{Drawing the new levels}
+
+Using the formulae derived above, a probability distribution is obtained over the possible output levels for each sample. A new level is then drawn randomly from this distribution, and each sample is shifted to this level. This logic is identical to the original logic stated in \citet{luo2022}, and implemented in the \texttt{simulatesearch} program.
+
+\begin{thebibliography}{2}
+\bibitem[Kouwenhoven \& Vo\^ute(2001)]{kouwenhoven2001}
+M.~L.~A. Kouwenhoven and J.~L.~L. Vo\^ute, ``The effect of digitisation on the
+signal-to-noise ratio of a pulsed radio signal'', Astronomy \& Astrophysics,
+\textbf{378}, 700--709 (2001), \href{https://doi.org/10.1051/0004-6361:20011226}{doi:10.1051/0004-6361:20011226}.
+
+\bibitem[Luo et al.(2022)]{luo2022}
+R.~Luo, G.~Hobbs, S.~Y. Yong, et al., ``Simulating high-time resolution
+radio-telescope observations'', Monthly Notices of the Royal Astronomical
+Society, \textbf{513}, 5881--5891 (2022), \href{https://doi.org/10.1093/mnras/stac1168}{doi:10.1093/mnras/stac1168}.
+\end{thebibliography}
+
+\end{document}
