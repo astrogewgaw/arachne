@@ -6,6 +6,7 @@
 #   BUILD_DIR: arachne's build directory (with arachne and arachne-sim).
 #   PYTHON:    a Python with numpy, that can import shazam (set PYTHONPATH if needed).
 #   SIM_OPTIONS are passed to arachne-sim (e.g. --flipped).
+# Set LAUNCH to run arachne under a launcher, e.g. LAUNCH="mpirun -np 1".
 set -eu
 build=$(cd "$1" && pwd)
 python=$2
@@ -20,7 +21,7 @@ cd "$work"
   --keep "$@" &
 sim=$!
 sleep 2
-"$build/arachne" -c config.toml -t 4
+${LAUNCH:-} "$build/arachne" -c config.toml -t 4
 wait $sim
 
 status=0
