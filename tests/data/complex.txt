@@ -1,0 +1,16 @@
+nchan 48
+nsamp 678
+fh 750.0
+bw 200.0
+tsamp 0.00131072
+dm 120.0
+tau 0.0039321600000000005
+spectral_index -1.5
+nscint 2
+phi 0.3
+dmsmear 0
+kdm 4148.808
+origin 17.518673100776645
+ncomp 2
+comp 1.0 0.0015 40.0 680.0 0.4 0.0
+comp 0.6 0.001 30.0 620.0 0.0 0.006
