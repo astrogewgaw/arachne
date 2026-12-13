@@ -1,4 +1,5 @@
 #include <omp.h>
+#include <sched.h>
 #include <spdlog/spdlog.h>
 
 #include <CLI11.hpp>
@@ -77,6 +78,13 @@ int main(int argc, char* argv[]) {
     /** As in Ares: parallelism is across beams, so the RFI stages run single-threaded. **/
     omp_set_max_active_levels(1);
     omp_set_num_threads(cfg.run.threads);
+
+    /** mpirun binds each rank to one core by default, which serialises all the threads. **/
+    cpu_set_t cpus;
+    if (sched_getaffinity(0, sizeof(cpus), &cpus) == 0 && CPU_COUNT(&cpus) < cfg.run.threads)
+      spdlog::warn("Only {} CPUs are available to this process for {} threads: with mpirun, "
+                   "use --bind-to none (or bind each rank to enough cores).",
+                   CPU_COUNT(&cpus), cfg.run.threads);
 
     std::signal(SIGINT, onsignal);
     std::signal(SIGTERM, onsignal);
