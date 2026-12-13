@@ -528,6 +528,45 @@ at zero.
 
 Using the formulae derived above, a probability distribution is obtained over the possible output levels for each sample. A new level is then drawn randomly from this distribution, and each sample is shifted to this level. This logic is identical to the original logic stated in \citet{luo2022}, and implemented in the \texttt{simulatesearch} program.
 
+\section{Signed 8-bit data, as in SPOTLIGHT}
+
+SPOTLIGHT's beamformer writes signed 8-bit samples, so the $2^8$ levels are numbered from $-128$
+to $127$ rather than from 0 to 255. Relabelling level $n$ as $n + 128$ maps this onto the 8-bit
+case above, with nothing else changed. In arachne, the data are injected before RFI mitigation,
+in whatever scale the beamformer used, so the noise in each channel is not known in advance.
+arachne therefore measures it from the block being injected: $\mu$ is the median of the channel,
+and $\sigma$ is half the range between its 15.87th and 84.13th percentiles. Both are read off
+the channel's histogram, with each level spread evenly over its bin, so that neither is stuck
+to a whole number of counts. Level $n$ then covers $[n - \tfrac{1}{2}, n + \tfrac{1}{2}]$ counts,
+so the thresholds lie half-way between the levels, and the level spacing is one count:
+\begin{equation*}
+    l \sigma = 1, \quad \text{that is,} \quad l = 1 / \sigma.
+\end{equation*}
+This replaces the fixed level setting $l = 0.030765$ of \citet{kouwenhoven2001}, which applies
+only to data quantised with optimally chosen thresholds. As before, the lowest and highest
+levels, $-128$ and $127$, extend to $-\infty$ and $+\infty$.
+
+\section{Drawing the new levels in constant time}
+
+Drawing a new level from the distribution $P_{n \rightarrow n+m}$ of Eq.~\eqref{eq:Pn->n+m}
+means computing up to $2^{\mathcal{M}} - n$ probabilities for every sample. For 8-bit data,
+arachne instead draws the new level directly, in a way that gives exactly the same distribution.
+A sample recorded in level $n$ is one whose noise $\mathcal{N}$ lay within level $n$, so
+$\mathcal{N}$ follows the Gaussian of Section~1 truncated to level $n$. arachne therefore:
+\begin{enumerate}
+    \item draws $\mathcal{N}$ from that truncated Gaussian, by drawing $u$ uniformly between
+          $\phi$ at the lower and upper edges of level $n$, and setting
+          $\mathcal{N} = \phi^{-1}(u)$;
+    \item adds the signal, $\mathcal{N} + \mathcal{S}$;
+    \item finds the level that $\mathcal{N} + \mathcal{S}$ falls in.
+\end{enumerate}
+The probability that this lands in level $n + m$ is the probability that $\mathcal{N}$ lies in
+level $n + m$ shifted down by $\mathcal{S}$, given that $\mathcal{N}$ lies in level $n$. That is
+exactly $P_{n \rightarrow n+m}$ as defined in Section~2. For levels above $\mu$, $u$ is drawn
+from the upper tail, $1 - \phi$, so that precision is not lost far from the mean. arachne's
+tests check the levels drawn in this way against Eqs.~\eqref{eq:Pn->n+m}--\eqref{eq:Pmax->max}
+with a $\chi^2$ test.
+
 \begin{thebibliography}{2}
 \bibitem[Kouwenhoven \& Vo\^ute(2001)]{kouwenhoven2001}
 M.~L.~A. Kouwenhoven and J.~L.~L. Vo\^ute, ``The effect of digitisation on the
