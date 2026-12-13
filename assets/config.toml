@@ -1,0 +1,38 @@
+# arachne's configuration. Every key is optional; the values shown are the defaults,
+# except where a comment says otherwise.
+
+[shm]
+telhdr = 1050  # TEL ring buffer, written by the beamformer.
+telbuf = 1034
+frbhdr = 2031  # FRB ring buffer, written by arachne.
+frbbuf = 2032
+
+[run]
+duration = 0.0       # Seconds of data to process; 0 means until the acquisition stops.
+threads = 16         # OpenMP threads, across the beams of this host.
+seed = 0             # Seed for all random numbers; 0 means from the clock.
+log = "arachne.{rank}.log"  # Default: "" (no log file). {rank} is the MPI rank.
+verbose = false      # Log every block.
+dump = ""            # Write the output of these beams to <dump>.beam<N>.raw.
+dumpbeams = []       # Global beam indices.
+
+[rfi]
+enabled = true
+patch = false        # The patch filter, for zero-variance (dropped) spectra.
+fill = "rand"        # How the patch filter fills: "rand" or "mean".
+thresig = 4.0        # SKF threshold, in units of the inter-quartile range.
+width = 0.5          # Baseline filter's running-median window (s). 0 disables it.
+outmean = 64.0       # Mean and standard deviation of the 8-bit output.
+outstd = 3.0
+
+[inject]
+enabled = true                  # Default: false, unless this table is present.
+bursts = "bursts.toml"          # Bursts to inject: a file of [[burst]] tables (or put them here).
+truth = "injections.{rank}.csv" # Default: "injections.csv". What was injected, per beam.
+mode = "auto"                   # Beam model: auto (from the header), IA, PA or PC.
+gmin = 1e-3                     # Skip beams whose response to a burst stays below this.
+regain = 16                     # Recompute beam responses every this many blocks.
+lookahead = 2.0                 # Generate a burst this many seconds before it arrives.
+npol = 2                        # Polarisations summed in the data.
+tsys = 0.0                      # System temperature (K); 0 means the band's default.
+gain = 0.0                      # Antenna gain (K/Jy); 0 means the band's default.

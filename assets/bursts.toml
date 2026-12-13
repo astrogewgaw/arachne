@@ -1,0 +1,45 @@
+# Bursts for arachne to inject. Each [[burst]] needs a time, a place and a size.
+#
+# Time:  t0 = "2026-12-13T10:00:00Z" (UTC, at the top of the band), or t0 = <Unix time>,
+#        or mjd = <MJD>, or toffset = <seconds after arachne starts>.
+# Place: ra = "hh:mm:ss.s", dec = "dd:mm:ss.s" (or degrees), in the same frame as the beam
+#        positions in the header (apparent, of date); or beam = <global beam index> with an
+#        optional offset = [dl, dm] in arcsec from that beam's centre.
+# Size:  fluence = <Jy ms> (band-averaged), or flux = <Jy> (peak, band-averaged, dedispersed).
+#
+# Shape: width = <FWHM in s> for one broadband Gaussian, or [[burst.component]] tables with
+#        amplitude, width (or sigma_time), bandwidth (FWHM, MHz) or sigma_freq, center_freq
+#        (MHz), theta (radians) and offset (s), as in will's GaussPulse. Also: tau (s, at
+#        tau_ref_freq MHz), scatter_index (-4), spectral_index, nscint and phi (scintillation),
+#        and dmsmear = true for intra-channel dispersion smearing.
+
+[[burst]]
+name = "bright"
+toffset = 10.0
+beam = 0
+offset = [1.0, -0.5]
+dm = 350.0
+fluence = 20.0
+width = 2e-3
+spectral_index = -1.4
+dmsmear = true
+
+[[burst]]
+name = "drifting"
+toffset = 25.0
+beam = 2
+dm = 120.0
+fluence = 10.0
+tau = 1e-3
+[[burst.component]]
+amplitude = 1.0
+width = 1.5e-3
+bandwidth = 80.0
+center_freq = 450.0
+theta = 0.3
+[[burst.component]]
+amplitude = 0.6
+width = 1.0e-3
+bandwidth = 60.0
+center_freq = 380.0
+offset = 4e-3
